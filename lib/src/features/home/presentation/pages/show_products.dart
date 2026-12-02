@@ -74,10 +74,16 @@ class ShowProducts extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Products')),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => _addProduct(context),
-        tooltip: 'Add product',
-        child: const Icon(Icons.add),
+      floatingActionButton: FutureBuilder<bool>(
+        future: _isAdmin(),
+        builder: (context, snapshot) {
+          if (snapshot.data != true) return const SizedBox.shrink();
+          return FloatingActionButton(
+            onPressed: () => _addProduct(context),
+            tooltip: 'Add product',
+            child: const Icon(Icons.add),
+          );
+        },
       ),
       body: CustomScrollView(
         slivers: [
