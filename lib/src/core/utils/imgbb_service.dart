@@ -1,35 +1,41 @@
 import 'dart:convert';
 import 'dart:typed_data';
+
 import 'package:http/http.dart' as http;
 
+/// ImgBB upload helper.
+///
+/// Keys embedded in Flutter apps are extractable. Do not add a secret here or
+/// ship one via --dart-define. Prefer a trusted server-side upload endpoint.
+/// This legacy helper accepts an explicit key for migration only.
 class ImgBBService {
-  // ✅ حط مفتاحك هنا (نفس اللي عندك)
-  static const String apiKey = 'e83fe0aadc3559783d52a821deff056c';
+  static Future<String> uploadBytes(
+    Uint8List bytes, {
+    String? apiKey,
+  }) async {
+    final key = (apiKey ?? '').trim();
+    if (key.isEmpty) {
+      throw ArgumentError('An ImgBB API key is required.');
+    }
 
-  static Future<String> uploadBytes(Uint8List bytes) async {
-    final uri = Uri.parse('https://api.imgbb.com/1/upload');
-
-    final request = http.MultipartRequest('POST', uri);
-
-    // ✅ حسب docs
-    request.fields['key'] = apiKey.trim();
-
-    // ✅ base64 raw
+    final request = http.MultipartRequest(
+      'POST',
+      Uri.parse('https://api.imgbb.com/1/upload'),
+    );
+    request.fields['key'] = key;
     request.fields['image'] = base64Encode(bytes);
 
     final streamed = await request.send();
-    final res = await http.Response.fromStream(streamed);
-
-    if (res.statusCode != 200) {
-      throw Exception('imgBB error ${res.statusCode}: ${res.body}');
+    final response = await http.Response.fromStream(streamed);
+    if (response.statusCode != 200) {
+      throw Exception('ImgBB upload failed (${response.statusCode}).');
     }
 
-    final json = jsonDecode(res.body) as Map<String, dynamic>;
-    final data = json['data'] as Map<String, dynamic>;
-
-    final url = (data['url'] ?? data['display_url']) as String?;
+    final decoded = jsonDecode(response.body) as Map<String, dynamic>;
+    final data = decoded['data'] as Map<String, dynamic>?;
+    final url = (data?['url'] ?? data?['display_url']) as String?;
     if (url == null || url.isEmpty) {
-      throw Exception('imgBB response missing url: ${res.body}');
+      throw const FormatException('ImgBB response did not include an image URL.');
     }
     return url;
   }
