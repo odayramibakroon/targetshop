@@ -1,3 +1,4 @@
+import 'package:targetshop/src/core/widgets/app_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -99,7 +100,14 @@ class ShowProducts extends StatelessWidget {
                       children: [
                         CircleAvatar(
                           radius: 30,
-                          backgroundImage: NetworkImage(user.image),
+                          backgroundColor: Colors.grey.shade200,
+                          child: ClipOval(
+                            child: AppNetworkImage(
+                              url: user.image,
+                              width: 60,
+                              height: 60,
+                            ),
+                          ),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
