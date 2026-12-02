@@ -1,5 +1,5 @@
 name: targetshop
-description: "Flutter E-Commerce App with Firebase, Clean Architecture, BLoC, Arabic/English, Dark Mode, Categories, Products, Favorites and Cart."
+description: "Target Shop Flutter e-commerce application with Firebase, Arabic and English support."
 publish_to: 'none'
 version: 1.0.0+1
 environment:
