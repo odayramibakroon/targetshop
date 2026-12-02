@@ -1,0 +1,64 @@
+name: Build Flutter Web and update GitHub Pages branch
+
+on:
+  push:
+    branches:
+      - gh-pages
+    paths:
+      - 'lib/**'
+      - 'web/**'
+      - 'assets/assets/**'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+      - 'firebase.json'
+      - 'firestore.rules'
+      - '.github/workflows/build-and-publish-gh-pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: targetshop-gh-pages-build
+  cancel-in-progress: true
+
+jobs:
+  build-and-publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout gh-pages source
+        uses: actions/checkout@v4
+        with:
+          ref: gh-pages
+          fetch-depth: 0
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Analyze Dart code
+        id: analyze
+        continue-on-error: true
+        run: flutter analyze --no-pub
+
+      - name: Build Flutter Web
+        run: flutter build web --release --base-href /targetshop/
+
+      - name: Publish build files into gh-pages root
+        run: |
+          cp -a build/web/. .
+          touch .nojekyll
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f index.html main.dart.js flutter_bootstrap.js flutter.js flutter_service_worker.js version.json manifest.json favicon.png icons assets canvaskit .nojekyll
+          if git diff --cached --quiet; then
+            echo "No generated web changes to publish."
+            exit 0
+          fi
+          git commit -m "Build and publish Flutter web"
+          git push origin HEAD:gh-pages
