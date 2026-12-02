@@ -1,4 +1,4 @@
-import 'package:cached_network_image/cached_network_image.dart';
+import 'package:targetshop/src/core/widgets/app_network_image.dart';
  
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -52,18 +52,7 @@ class listview_cart extends StatelessWidget {
                       children: [
                         ClipRRect(
                           borderRadius: BorderRadius.circular(10),
-                          child: CachedNetworkImage(
-                            imageUrl: product.image,
-                            width: 90,
-                            height: 90,
-                            placeholder: (context, url) =>
-                                const CircularProgressIndicator(
-                                    strokeWidth: 2),
-                            errorWidget: (context, url, error) =>
-                                const Icon(Icons.error,
-                                    color: Colors.red),
-                            fit: BoxFit.cover,
-                          ),
+                          child: AppNetworkImage(url: product.image, width: 90, height: 90),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
