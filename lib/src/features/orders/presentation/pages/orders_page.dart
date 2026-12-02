@@ -12,11 +12,17 @@ class OrdersPage extends StatefulWidget {
 class _OrdersPageState extends State<OrdersPage> {
   String _filter = 'all';
 
-  Stream<QuerySnapshot<Map<String, dynamic>>> _ordersStream() {
-    return FirebaseFirestore.instance
-        .collection('orders')
-        .orderBy('createdAt', descending: true)
-        .snapshots();
+  Stream<QuerySnapshot<Map<String, dynamic>>> _ordersStream(
+      String role, String uid) {
+    final orders = FirebaseFirestore.instance.collection('orders');
+    final isStaff = const ['admin', 'مدير', 'ادم', 'chef', 'cook', 'طباخ',
+      'cashier', 'كاشير'].contains(role);
+    if (isStaff) {
+      return orders.orderBy('createdAt', descending: true).snapshots();
+    }
+    // Customers must query only their own orders; Firestore rules do not
+    // filter unauthorized documents from a collection-wide query.
+    return orders.where('createdBy', isEqualTo: uid).snapshots();
   }
 
   Future<String> _currentRole() async {
@@ -86,7 +92,10 @@ class _OrdersPageState extends State<OrdersPage> {
               ),
               Expanded(
                 child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-                  stream: _ordersStream(),
+                  stream: _ordersStream(
+                    role,
+                    FirebaseAuth.instance.currentUser?.uid ?? '',
+                  ),
                   builder: (context, snapshot) {
                     if (snapshot.hasError) {
                       return Center(child: Text('Error: ${snapshot.error}'));
