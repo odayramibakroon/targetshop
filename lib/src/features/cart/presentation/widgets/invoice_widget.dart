@@ -27,12 +27,105 @@ class InvoiceWidget extends StatelessWidget {
     if (details == null) return;
 
     final user = FirebaseAuth.instance.currentUser;
-    if (user == null) return;
+    if (user == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please sign in before checkout.')),
+      );
+      return;
+    }
 
     final firestore = FirebaseFirestore.instance;
     final orderRef = firestore.collection('orders').doc();
-    final cartRef = firestore.collection('users').doc(user.uid).collection('products');
+    final cartRef =
+        firestore.collection('users').doc(user.uid).collection('products');
     final batch = firestore.batch();
+
+    // Re-read catalog prices and details so normal checkout doesn't rely on
+    // potentially stale values cached in the user's cart document.
+    final orderItems = <Map<String, dynamic>>[];
+    var verifiedTotal = 0.0;
+
+    for (final cartProduct in products) {
+      final quantity = cartProduct.quantity;
+      if (!quantity.isFinite ||
+          quantity <= 0 ||
+          quantity != quantity.floorToDouble()) {
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Invalid quantity for ${cartProduct.name}.')),
+        );
+        return;
+      }
+      var categoryId = cartProduct.categoryId;
+      DocumentSnapshot<Map<String, dynamic>> catalogSnapshot;
+
+      if (categoryId.isNotEmpty) {
+        catalogSnapshot = await firestore
+            .collection('categories')
+            .doc(categoryId)
+            .collection('products')
+            .doc(cartProduct.id)
+            .get();
+      } else {
+        // Legacy cart records may not contain categoryId. Locate the catalog
+        // entry once and use its actual category for this order.
+        catalogSnapshot = await firestore
+            .collection('categories')
+            .doc('_missing_category_placeholder')
+            .collection('products')
+            .doc(cartProduct.id)
+            .get();
+        final categories = await firestore.collection('categories').get();
+        for (final category in categories.docs) {
+          final candidate = await category.reference
+              .collection('products')
+              .doc(cartProduct.id)
+              .get();
+          if (candidate.exists) {
+            categoryId = category.id;
+            catalogSnapshot = candidate;
+            break;
+          }
+        }
+      }
+      if (!catalogSnapshot.exists) {
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Product ${cartProduct.name} is no longer available.')),
+        );
+        return;
+      }
+
+      final catalog = catalogSnapshot.data()!;
+      final rawPrice = catalog['price'];
+      if (rawPrice is! num || rawPrice <= 0) {
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('A product has an invalid price.')),
+        );
+        return;
+      }
+
+      final currentPrice = rawPrice.toDouble();
+      verifiedTotal += currentPrice * quantity;
+      orderItems.add({
+        'id': cartProduct.id,
+        'name': (catalog['name'] ?? '').toString(),
+        'details': (catalog['details'] ?? '').toString(),
+        'image': (catalog['image'] ?? catalog['imageUrl'] ?? '').toString(),
+        'categoryId': categoryId,
+        'price': currentPrice,
+        'quantity': quantity,
+      });
+    }
+
+    if (orderItems.isEmpty || verifiedTotal <= 0) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Your cart has no valid items.')),
+      );
+      return;
+    }
 
     batch.set(orderRef, {
       'id': orderRef.id,
@@ -42,25 +135,23 @@ class InvoiceWidget extends StatelessWidget {
       'tableNumber': details.tableNumber,
       'createdAt': FieldValue.serverTimestamp(),
       'createdBy': user.uid,
-      'totalPrice': totalPrice,
-      'items': products
-          .map((product) => {
-                'id': product.id,
-                'name': product.name,
-                'details': product.details,
-                'image': product.image,
-                'categoryId': product.categoryId,
-                'price': product.price,
-                'quantity': product.quantity,
-              })
-          .toList(),
+      'totalPrice': verifiedTotal,
+      'items': orderItems,
     });
 
     for (final product in products) {
       batch.delete(cartRef.doc(product.id));
     }
 
-    await batch.commit();
+    try {
+      await batch.commit();
+    } catch (error) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not place order: $error')),
+      );
+      return;
+    }
 
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(

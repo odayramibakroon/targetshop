@@ -4,11 +4,12 @@ part of 'products_cubit.dart';
 sealed class ProductsState {}
 
 final class ProductsInitial extends ProductsState {}
-class ProductsLoading extends ProductsState {}
+
+final class ProductsLoading extends ProductsState {}
 
 class ProductsLoaded extends ProductsState {
-  final Stream<List<ProductsModel>> Products;
-  ProductsLoaded(this.Products);
+  final List<ProductsModel> products;
+  ProductsLoaded(this.products);
 }
 
 class ProductsError extends ProductsState {

@@ -1,5 +1,5 @@
+import 'package:targetshop/src/core/widgets/app_network_image.dart';
 import 'package:flutter/material.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../cubit/products_cubit.dart';
@@ -10,217 +10,146 @@ import 'package:targetshop/src/cubits/productquantitycubit/productquantity_cubit
 
 class ListProducts extends StatelessWidget {
   final String categoryId;
+
   const ListProducts({super.key, required this.categoryId});
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<List<ProductsModel>>(
-      stream: context
-          .read<ProductsCubit>()
-          .getProductsByCategory(categoryId: categoryId),
-      builder: (context, snapshot) {
-        // ✅ Error
-        if (snapshot.hasError) {
-          return SliverToBoxAdapter(
-            child: Center(
-              child: Padding(
-                padding: const EdgeInsets.all(16.0),
-                child: Text("Error: ${snapshot.error}"),
-              ),
-            ),
-          );
-        }
-
-        // ✅ Loading
-        if (snapshot.connectionState == ConnectionState.waiting) {
+    return BlocBuilder<ProductsCubit, ProductsState>(
+      builder: (context, state) {
+        if (state is ProductsLoading || state is ProductsInitial) {
           return const SkeletonListProducts();
         }
-
-        // ✅ Empty
-        if (!snapshot.hasData || snapshot.data!.isEmpty) {
-          return const SliverToBoxAdapter(
-            child: Center(
-              child: Padding(
-                padding: EdgeInsets.all(16.0),
-                child: Text("No products available"),
-              ),
+        if (state is ProductsError) {
+          return SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Center(child: Text('Could not load products: ${state.message}')),
             ),
           );
         }
+        if (state is ProductsLoaded) {
+          final products = state.products;
+          if (products.isEmpty) {
+            return const SliverToBoxAdapter(
+              child: Padding(
+                padding: EdgeInsets.all(24),
+                child: Center(child: Text('No products in this category yet.')),
+              ),
+            );
+          }
+          return SliverList(
+            delegate: SliverChildBuilderDelegate(
+              (context, index) => _ProductCard(
+                product: products[index],
+                categoryId: categoryId,
+              ),
+              childCount: products.length,
+            ),
+          );
+        }
+        return const SliverToBoxAdapter(child: SizedBox.shrink());
+      },
+    );
+  }
+}
 
-        final products = snapshot.data!;
+class _ProductCard extends StatelessWidget {
+  final ProductsModel product;
+  final String categoryId;
 
-        return SliverList(
-          delegate: SliverChildBuilderDelegate(
-            (context, index) {
-              final product = products[index];
+  const _ProductCard({required this.product, required this.categoryId});
 
-              return Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                child: Container(
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.surface,
-                    borderRadius: BorderRadius.circular(12),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.grey.withOpacity(0.2),
-                        blurRadius: 5,
-                        offset: const Offset(0, 3),
-                      ),
-                    ],
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(10),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: Card(
+        clipBehavior: Clip.antiAlias,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: AppNetworkImage(url: product.image, width: 92, height: 92),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
                       children: [
-                        Padding(
-                          padding: const EdgeInsets.all(10),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(10),
-                                child: CachedNetworkImage(
-                                  imageUrl: product.image,
-                                  width: 90,
-                                  height: 90,
-                                  placeholder: (context, url) =>
-                                      const SizedBox(
-                                    width: 24,
-                                    height: 24,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                    ),
-                                  ),
-                                  errorWidget: (context, url, error) =>
-                                      const Icon(Icons.error,
-                                          color: Colors.red),
-                                  fit: BoxFit.cover,
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-
-                              // 📝 المحتوى
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.spaceBetween,
-                                      children: [
-                                        Expanded(
-                                          child: Text(
-                                            product.name,
-                                            style: const TextStyle(
-                                              fontSize: 14,
-                                              fontWeight: FontWeight.bold,
-                                            ),
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                        ),
-                                        const SizedBox(width: 8),
-                                        FavoriteButtonAnimated(
-                                          size: 25,
-                                          isLiked: product.like,
-                                          categoryId: categoryId,
-                                          productId: product.id,
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      product.details,
-                                      style: const TextStyle(fontSize: 12),
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                    const SizedBox(height: 10),
-
-                                    Row(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.spaceBetween,
-                                      children: [
-                                        Text(
-                                          "${product.price.toStringAsFixed(2)} EGP",
-                                          style: const TextStyle(
-                                            fontWeight: FontWeight.bold,
-                                          ),
-                                        ),
-
-                                        // ✅ Quantity Controller
-                                        BlocProvider(
-                                          create: (_) => ProductQuantityCubit(
-                                            productId: product.id,
-                                            categoryId: categoryId,
-                                            initialQuantity: product.quantity,
-                                            image: product.image,
-                                            price: product.price,
-                                            name: product.name,
-                                          ),
-                                          child: BlocBuilder<
-                                              ProductQuantityCubit, double>(
-                                            builder: (context, quantity) {
-                                              return Row(
-                                                children: [
-                                                  GestureDetector(
-                                                    onTap: () => context
-                                                        .read<
-                                                            ProductQuantityCubit>()
-                                                        .decrement(),
-                                                    child: Icon(
-                                                      quantity <= 1
-                                                          ? Icons.delete
-                                                          : Icons
-                                                              .remove_circle_outline,
-                                                      size: 20,
-                                                    ),
-                                                  ),
-                                                  const SizedBox(width: 6),
-                                                  Text(
-                                                    "${quantity.toInt()}",
-                                                    style: const TextStyle(
-                                                      fontWeight:
-                                                          FontWeight.bold,
-                                                    ),
-                                                  ),
-                                                  const SizedBox(width: 6),
-                                                  GestureDetector(
-                                                    onTap: () => context
-                                                        .read<
-                                                            ProductQuantityCubit>()
-                                                        .increment(),
-                                                    child: const Icon(
-                                                      Icons.add_circle_outline,
-                                                      size: 20,
-                                                    ),
-                                                  ),
-                                                ],
-                                              );
-                                            },
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
+                        Expanded(
+                          child: Text(
+                            product.name,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontWeight: FontWeight.bold),
                           ),
-                        )
+                        ),
+                        FavoriteButtonAnimated(
+                          size: 24,
+                          isLiked: product.like,
+                          categoryId: categoryId,
+                          productId: product.id,
+                        ),
                       ],
                     ),
-                  ),
+                    if (product.details.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(product.details, maxLines: 2, overflow: TextOverflow.ellipsis),
+                    ],
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '${product.price.toStringAsFixed(2)} EGP',
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                        BlocProvider(
+                          create: (_) => ProductQuantityCubit(
+                            productId: product.id,
+                            categoryId: categoryId,
+                            initialQuantity: product.quantity,
+                            image: product.image,
+                            price: product.price,
+                            name: product.name,
+                          ),
+                          child: BlocBuilder<ProductQuantityCubit, double>(
+                            builder: (context, quantity) => Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                IconButton(
+                                  visualDensity: VisualDensity.compact,
+                                  onPressed: quantity > 0
+                                      ? () => context.read<ProductQuantityCubit>().decrement()
+                                      : null,
+                                  icon: Icon(quantity <= 1 ? Icons.delete_outline : Icons.remove_circle_outline),
+                                ),
+                                Text(quantity.toInt().toString()),
+                                IconButton(
+                                  visualDensity: VisualDensity.compact,
+                                  onPressed: () => context.read<ProductQuantityCubit>().increment(),
+                                  icon: const Icon(Icons.add_circle_outline),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
-              );
-            },
-            childCount: products.length,
+              ),
+            ],
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 }
