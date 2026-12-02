@@ -38,12 +38,14 @@ class _OrdersPageState extends State<OrdersPage> {
       role == 'chef' ||
       role == 'cook' ||
       role == 'admin' ||
+      role == 'مدير' ||
       role == '\u0637\u0628\u0627\u062e' ||
       role == '\u0627\u062f\u0645\u0646';
 
   bool _canMarkPaid(String role) =>
       role == 'cashier' ||
       role == 'admin' ||
+      role == 'مدير' ||
       role == '\u0643\u0627\u0634\u064a\u0631' ||
       role == '\u0627\u062f\u0645\u0646';
 
