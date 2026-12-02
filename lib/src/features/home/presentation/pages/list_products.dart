@@ -73,8 +73,7 @@ class _ProductCard extends StatelessWidget {
             children: [
               ClipRRect(
                 borderRadius: BorderRadius.circular(10),
-                child: AppNetworkImage(url: product.image, width: 90, height: 90),
-                ),
+                child: AppNetworkImage(url: product.image, width: 92, height: 92),
               ),
               const SizedBox(width: 12),
               Expanded(
