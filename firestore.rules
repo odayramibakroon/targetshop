@@ -87,11 +87,15 @@ service cloud.firestore {
         && (
           isAdmin()
           || (isChef()
+              && request.resource.data.diff(resource.data).affectedKeys()
+                 .hasOnly(['status', 'readyAt', 'readyBy'])
               && request.resource.data.get('status', resource.data.status)
                  == 'ready'
               && request.resource.data.get('paid', resource.data.get('paid', false))
                  == resource.data.get('paid', false))
           || (isCashier()
+              && request.resource.data.diff(resource.data).affectedKeys()
+                 .hasOnly(['paid', 'paidAt', 'paidBy'])
               && request.resource.data.get('paid', resource.data.get('paid', false))
                  == true
               && request.resource.data.get('status', resource.data.status)
