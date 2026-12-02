@@ -33,7 +33,7 @@ class FavoriteProductRemoteDataSourceImpl
         final categoryId = (data['categoryId'] ?? '').toString();
         final productId = (data['productId'] ?? favorite.id).toString();
         if (categoryId.isEmpty || productId.isEmpty) {
-          return Stream.value<FavoriteProductModel?>(null);
+          return Stream<FavoriteProductModel?>.value(null);
         }
 
         final productStream = firestore
