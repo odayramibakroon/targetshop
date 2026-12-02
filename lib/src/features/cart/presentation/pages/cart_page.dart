@@ -45,7 +45,7 @@ class CartPage extends StatelessWidget {
             child: Builder(
               builder: (context) {
                 return StreamBuilder<List<ProductsModel>>(
-                    stream: context.read<CartCubit>().streamUserProductsUseCase(),
+                    stream: context.read<CartCubit>().loadCartProducts(),
                     builder: (context, snapshot) {
                       
                       if (snapshot.hasError) {
