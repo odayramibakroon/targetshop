@@ -11,9 +11,9 @@ import 'package:http/http.dart' as http;
 class ImgBBService {
   static Future<String> uploadBytes(
     Uint8List bytes, {
-    required String apiKey,
+    String? apiKey,
   }) async {
-    final key = apiKey.trim();
+    final key = (apiKey ?? '').trim();
     if (key.isEmpty) {
       throw ArgumentError('An ImgBB API key is required.');
     }
