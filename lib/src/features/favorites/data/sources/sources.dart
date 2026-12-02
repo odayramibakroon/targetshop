@@ -1,81 +1,85 @@
- 
-   import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:rxdart/rxdart.dart';
 import 'package:targetshop/src/features/favorites/data/models/favorite_product_model.dart';
 
-abstract class  FavoriteProductRemoteDataSource {
-       
-         Stream<List<FavoriteProductModel>> getFavoriteProducts(  );
-    }
+abstract class FavoriteProductRemoteDataSource {
+  Stream<List<FavoriteProductModel>> getFavoriteProducts();
+}
 
-
-
-    class FavoriteProductRemoteDataSourceImpl implements FavoriteProductRemoteDataSource {
+class FavoriteProductRemoteDataSourceImpl
+    implements FavoriteProductRemoteDataSource {
   final FirebaseFirestore firestore;
 
   FavoriteProductRemoteDataSourceImpl({required this.firestore});
- 
 
   @override
-Stream<List<FavoriteProductModel>> getFavoriteProducts( ) {
-  final uid = FirebaseAuth.instance.currentUser!.uid;
-  final firestore = FirebaseFirestore.instance;
+  Stream<List<FavoriteProductModel>> getFavoriteProducts() {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return Stream.value(<FavoriteProductModel>[]);
 
-  return firestore
-      .collection('users')
-      .doc(uid)
-      .collection('favorites')
-      .snapshots()
-      .switchMap((favSnapshot) {
-    if (favSnapshot.docs.isEmpty) return Stream.value([]);
+    return firestore
+        .collection('users')
+        .doc(user.uid)
+        .collection('favorites')
+        .snapshots()
+        .switchMap((favorites) {
+      if (favorites.docs.isEmpty) {
+        return Stream.value(<FavoriteProductModel>[]);
+      }
 
-    final productStreams = favSnapshot.docs.map((doc) {
-      final categoryId = doc['categoryId'] as String;
-      final productId = doc['productId'] as String;
+      final streams = favorites.docs.map((favorite) {
+        final data = favorite.data();
+        final categoryId = (data['categoryId'] ?? '').toString();
+        final productId = (data['productId'] ?? favorite.id).toString();
+        if (categoryId.isEmpty || productId.isEmpty) {
+          return Stream.value<FavoriteProductModel?>(null);
+        }
 
-       final productDocStream = firestore
-          .collection('categories')
-          .doc(categoryId)
-          .collection('products')
-          .doc(productId)
-          .snapshots();
+        final productStream = firestore
+            .collection('categories')
+            .doc(categoryId)
+            .collection('products')
+            .doc(productId)
+            .snapshots();
 
-      final quantityStream = firestore
-          .collection('users')
-          .doc(uid)
-          .collection('products')
-          .doc(productId)
-          .snapshots()
-          .map((qDoc) => qDoc.exists ? (qDoc.data()?['quantity'] ?? 0).toDouble() : 0.0);
+        final quantityStream = firestore
+            .collection('users')
+            .doc(user.uid)
+            .collection('products')
+            .doc(productId)
+            .snapshots()
+            .map((doc) {
+          final raw = doc.data()?['quantity'];
+          return raw is num ? raw.toDouble() : 0.0;
+        });
 
-      // دمج المنتج مع الكمية
-return Rx.combineLatest2(productDocStream, quantityStream,
-    (productDoc, quantityDynamic) {
-  if (!productDoc.exists) return null;
+        return Rx.combineLatest2(
+          productStream,
+          quantityStream,
+          (product, quantity) {
+            if (!product.exists) return null;
+            final productData = product.data() ?? <String, dynamic>{};
+            final rawPrice = productData['price'];
+            return FavoriteProductModel(
+              id: product.id,
+              name: (productData['name'] ?? '').toString(),
+              details: (productData['details'] ?? '').toString(),
+              price: rawPrice is num ? rawPrice.toDouble() : 0.0,
+              image: (productData['image'] ??
+                      productData['imageUrl'] ??
+                      '')
+                  .toString(),
+              quantity: quantity,
+              categoryId: categoryId,
+              like: true,
+            );
+          },
+        );
+      }).toList();
 
-  final data = productDoc.data()!;
-  final quantity = (quantityDynamic ?? 0).toDouble(); // تحويل dynamic إلى double
-
-  return FavoriteProductModel(
-    id: productDoc.id,
-    name: data['name'] ?? '',
-    details: data['details'] ?? '',
-    price: (data['price'] ?? 0).toDouble(),
-    image: data['image'] ?? '',
-    quantity: quantity, // استخدمنا الكمية بعد التحويل
-    categoryId: categoryId,
-    like: true,
-  );
-});
-
-    }).toList();
-
-    return Rx.combineLatestList<FavoriteProductModel?>(productStreams)
-        .map((products) => products.whereType<FavoriteProductModel>().toList());
-  });
-}
- 
-
-
+      return Rx.combineLatestList<FavoriteProductModel?>(streams)
+          .map((items) => items.whereType<FavoriteProductModel>().toList());
+    });
+  }
 }
