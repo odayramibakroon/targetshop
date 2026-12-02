@@ -1,4 +1,4 @@
-import 'package:cached_network_image/cached_network_image.dart';
+import 'package:targetshop/src/core/widgets/app_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -73,21 +73,7 @@ class _ProductCard extends StatelessWidget {
             children: [
               ClipRRect(
                 borderRadius: BorderRadius.circular(10),
-                child: CachedNetworkImage(
-                  imageUrl: product.image,
-                  width: 92,
-                  height: 92,
-                  fit: BoxFit.cover,
-                  placeholder: (_, __) => const SizedBox(
-                    width: 92,
-                    height: 92,
-                    child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
-                  ),
-                  errorWidget: (_, __, ___) => const SizedBox(
-                    width: 92,
-                    height: 92,
-                    child: Icon(Icons.image_not_supported_outlined),
-                  ),
+                child: AppNetworkImage(url: product.image, width: 90, height: 90),
                 ),
               ),
               const SizedBox(width: 12),
