@@ -9,21 +9,16 @@ abstract class CartRemoteDataSource {
 class CartRemoteDataSourceImp implements CartRemoteDataSource {
   @override
   Stream<List<ProductsModel>> streamUserProducts() {
-    final uid = FirebaseAuth.instance.currentUser!.uid;
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return Stream.value(<ProductsModel>[]);
 
     return FirebaseFirestore.instance
         .collection('users')
-        .doc(uid)
+        .doc(user.uid)
         .collection('products')
         .snapshots()
-        .map((snapshot) => snapshot.docs.map((doc) {
-              final data = doc.data();
-              return ProductsModel.fromFirestore(data, doc.id);
-            }).toList());
-
-
+        .map((snapshot) => snapshot.docs
+            .map((doc) => ProductsModel.fromFirestore(doc.data(), doc.id))
+            .toList());
   }
-
-
-
 }
