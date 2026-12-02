@@ -10,7 +10,7 @@ class ProductQuantityCubit extends Cubit<double> {
   final String categoryId;
   final String uid = FirebaseAuth.instance.currentUser!.uid;
 
-  ProductQuantityCubit(  {
+  ProductQuantityCubit({
     required this.productId,
     required this.image,
     required this.price,
@@ -19,53 +19,42 @@ class ProductQuantityCubit extends Cubit<double> {
     required double initialQuantity,
   }) : super(initialQuantity);
 
-  Future<void> increment() async {
+  Map<String, dynamic> _cartData(double quantity) => {
+        'quantity': quantity,
+        'name': name,
+        'image': image,
+        'price': price,
+        'categoryId': categoryId,
+        'productId': productId,
+      };
 
-  try{  final newQuantity = state + 1;
-    emit(newQuantity); // تحديث محلي فوراً
-    await FirebaseFirestore.instance
+  Future<void> increment() async {
+    final newQuantity = state + 1;
+    final ref = FirebaseFirestore.instance
         .collection('users')
         .doc(uid)
         .collection('products')
-        .doc(productId)
-        .set({
-          'quantity': newQuantity,
-          'name': name,
-          'image': image,
-          'price': price,
-  
-        });}
-        catch(e){
-          print("Error in incrementing quantity: $e");
-        }
+        .doc(productId);
 
-        
+    await ref.set(_cartData(newQuantity), SetOptions(merge: true));
+    emit(newQuantity);
   }
 
   Future<void> decrement() async {
     if (state <= 0) return;
 
     final newQuantity = state - 1;
-    emit(newQuantity);  
-
-    final docRef = FirebaseFirestore.instance
+    final ref = FirebaseFirestore.instance
         .collection('users')
         .doc(uid)
         .collection('products')
         .doc(productId);
 
     if (newQuantity == 0) {
-      // حذف المنتج إذا الكمية 0
-      await docRef.delete();
+      await ref.delete();
     } else {
-      // تحديث الكمية
-      await docRef.set({
-          'quantity': newQuantity,
-          'name': name,
-          'image': image,
-          'price': price,
-  
-        });
+      await ref.set(_cartData(newQuantity), SetOptions(merge: true));
     }
+    emit(newQuantity);
   }
 }
