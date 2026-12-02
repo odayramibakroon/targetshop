@@ -2,27 +2,30 @@ class UserViewModel {
   final String firstname;
   final String lastname;
   final String image;
-  final bool isVerified;  
+  final bool isVerified;
+  final String role;
 
   UserViewModel({
     required this.firstname,
     required this.lastname,
     required this.image,
     required this.isVerified,
- 
+    this.role = 'customer',
   });
 
-   UserViewModel copyWith({
+  UserViewModel copyWith({
     String? firstname,
     String? lastname,
     String? image,
     bool? isVerified,
+    String? role,
   }) {
     return UserViewModel(
       firstname: firstname ?? this.firstname,
       lastname: lastname ?? this.lastname,
       image: image ?? this.image,
       isVerified: isVerified ?? this.isVerified,
+      role: role ?? this.role,
     );
   }
 
@@ -32,6 +35,7 @@ class UserViewModel {
       lastname: map['lastname'] ?? '',
       image: map['image'] ?? '',
       isVerified: map['verifiedaccount'] ?? false,
+      role: (map['role'] ?? 'customer').toString(),
     );
   }
 
@@ -41,6 +45,7 @@ class UserViewModel {
       'lastname': lastname,
       'image': image,
       'verifiedaccount': isVerified,
+      'role': role,
     };
   }
 }
