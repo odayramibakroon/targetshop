@@ -27,7 +27,12 @@ class InvoiceWidget extends StatelessWidget {
     if (details == null) return;
 
     final user = FirebaseAuth.instance.currentUser;
-    if (user == null) return;
+    if (user == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please sign in before checkout.')),
+      );
+      return;
+    }
 
     final firestore = FirebaseFirestore.instance;
     final orderRef = firestore.collection('orders').doc();
@@ -41,7 +46,16 @@ class InvoiceWidget extends StatelessWidget {
     var verifiedTotal = 0.0;
 
     for (final cartProduct in products) {
-      if (cartProduct.quantity <= 0) continue;
+      final quantity = cartProduct.quantity;
+      if (!quantity.isFinite ||
+          quantity <= 0 ||
+          quantity != quantity.floorToDouble()) {
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Invalid quantity for ${cartProduct.name}.')),
+        );
+        return;
+      }
       var categoryId = cartProduct.categoryId;
       DocumentSnapshot<Map<String, dynamic>> catalogSnapshot;
 
@@ -93,7 +107,7 @@ class InvoiceWidget extends StatelessWidget {
       }
 
       final currentPrice = rawPrice.toDouble();
-      verifiedTotal += currentPrice * cartProduct.quantity;
+      verifiedTotal += currentPrice * quantity;
       orderItems.add({
         'id': cartProduct.id,
         'name': (catalog['name'] ?? '').toString(),
@@ -101,7 +115,7 @@ class InvoiceWidget extends StatelessWidget {
         'image': (catalog['image'] ?? catalog['imageUrl'] ?? '').toString(),
         'categoryId': categoryId,
         'price': currentPrice,
-        'quantity': cartProduct.quantity,
+        'quantity': quantity,
       });
     }
 
@@ -129,7 +143,15 @@ class InvoiceWidget extends StatelessWidget {
       batch.delete(cartRef.doc(product.id));
     }
 
-    await batch.commit();
+    try {
+      await batch.commit();
+    } catch (error) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not place order: $error')),
+      );
+      return;
+    }
 
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
