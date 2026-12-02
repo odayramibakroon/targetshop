@@ -11,7 +11,7 @@ abstract class AuthRemoteDataSource {
     required String firstname,
     required String lastname,
     required int age,
-   });
+  });
   Future<UserModel> login({
     required String email,
     required String password,
@@ -33,29 +33,29 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
   AuthRemoteDataSourceImpl(this.firebaseAuth, this.firestore);
 
   @override
-  Future<RegisterModel> signUp(
-      {required String password,
-      required String firstname,
-      required String lastname,
-      required int age,
-      required String email}) async {
-    final user = await firebaseAuth.createUserWithEmailAndPassword(
+  Future<RegisterModel> signUp({
+    required String password,
+    required String firstname,
+    required String lastname,
+    required int age,
+    required String email,
+  }) async {
+    final credential = await firebaseAuth.createUserWithEmailAndPassword(
       email: email,
       password: password,
     );
-
-    final uidu = user.user!;
-    final uid = uidu.uid;
-    await firestore.collection('users').doc(uid).set({
-      'uid': uid,
+    final user = credential.user!;
+    await firestore.collection('users').doc(user.uid).set({
+      'uid': user.uid,
       'firstname': firstname,
       'lastname': lastname,
       'age': age,
       'email': email,
-      'verifiedaccount': true,
+      'role': 'customer',
+      'verifiedaccount': false,
       'createdAt': FieldValue.serverTimestamp(),
     });
-    return RegisterModel.fromFirebase(user.user!);
+    return RegisterModel.fromFirebase(user);
   }
 
   @override
@@ -64,31 +64,32 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
     required String password,
   }) async {
     try {
-      final cred = await firebaseAuth.signInWithEmailAndPassword(
+      final credential = await firebaseAuth.signInWithEmailAndPassword(
         email: email,
         password: password,
       );
-
-      final user = cred.user!;
-      return UserModel.fromFirebase(user);
-    } on FirebaseAuthException catch (e) {
-      throw Exception(e.message ?? e.code);
+      return UserModel.fromFirebase(credential.user!);
+    } on FirebaseAuthException catch (error) {
+      throw Exception(error.message ?? error.code);
     }
   }
 
   @override
-  Future<void> addUser(
-      {required String uid,
-      required String firstname,
-      required String lastname,
-      required int age,
-      required String email}) async {
+  Future<void> addUser({
+    required String uid,
+    required String firstname,
+    required String lastname,
+    required int age,
+    required String email,
+  }) async {
     await firestore.collection('users').doc(uid).set({
       'uid': uid,
       'firstname': firstname,
       'lastname': lastname,
       'age': age,
       'email': email,
+      'role': 'customer',
+      'verifiedaccount': false,
       'createdAt': FieldValue.serverTimestamp(),
     });
   }
