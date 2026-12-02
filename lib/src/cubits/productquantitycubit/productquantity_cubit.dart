@@ -8,7 +8,6 @@ class ProductQuantityCubit extends Cubit<double> {
   final double price;
   final String name;
   final String categoryId;
-  final String uid = FirebaseAuth.instance.currentUser!.uid;
 
   ProductQuantityCubit({
     required this.productId,
@@ -28,28 +27,27 @@ class ProductQuantityCubit extends Cubit<double> {
         'productId': productId,
       };
 
-  Future<void> increment() async {
-    final newQuantity = state + 1;
-    final ref = FirebaseFirestore.instance
+  Future<DocumentReference<Map<String, dynamic>>> _cartRef() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) throw StateError('Sign in to update your cart.');
+    return FirebaseFirestore.instance
         .collection('users')
-        .doc(uid)
+        .doc(user.uid)
         .collection('products')
         .doc(productId);
+  }
 
+  Future<void> increment() async {
+    final ref = await _cartRef();
+    final newQuantity = state + 1;
     await ref.set(_cartData(newQuantity), SetOptions(merge: true));
     emit(newQuantity);
   }
 
   Future<void> decrement() async {
     if (state <= 0) return;
-
+    final ref = await _cartRef();
     final newQuantity = state - 1;
-    final ref = FirebaseFirestore.instance
-        .collection('users')
-        .doc(uid)
-        .collection('products')
-        .doc(productId);
-
     if (newQuantity == 0) {
       await ref.delete();
     } else {
