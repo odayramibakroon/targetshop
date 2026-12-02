@@ -42,12 +42,38 @@ class InvoiceWidget extends StatelessWidget {
 
     for (final cartProduct in products) {
       if (cartProduct.quantity <= 0) continue;
-      final catalogRef = firestore
-          .collection('categories')
-          .doc(cartProduct.categoryId)
-          .collection('products')
-          .doc(cartProduct.id);
-      final catalogSnapshot = await catalogRef.get();
+      var categoryId = cartProduct.categoryId;
+      DocumentSnapshot<Map<String, dynamic>> catalogSnapshot;
+
+      if (categoryId.isNotEmpty) {
+        catalogSnapshot = await firestore
+            .collection('categories')
+            .doc(categoryId)
+            .collection('products')
+            .doc(cartProduct.id)
+            .get();
+      } else {
+        // Legacy cart records may not contain categoryId. Locate the catalog
+        // entry once and use its actual category for this order.
+        catalogSnapshot = await firestore
+            .collection('categories')
+            .doc('_missing_category_placeholder')
+            .collection('products')
+            .doc(cartProduct.id)
+            .get();
+        final categories = await firestore.collection('categories').get();
+        for (final category in categories.docs) {
+          final candidate = await category.reference
+              .collection('products')
+              .doc(cartProduct.id)
+              .get();
+          if (candidate.exists) {
+            categoryId = category.id;
+            catalogSnapshot = candidate;
+            break;
+          }
+        }
+      }
       if (!catalogSnapshot.exists) {
         if (!context.mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
@@ -73,7 +99,7 @@ class InvoiceWidget extends StatelessWidget {
         'name': (catalog['name'] ?? '').toString(),
         'details': (catalog['details'] ?? '').toString(),
         'image': (catalog['image'] ?? catalog['imageUrl'] ?? '').toString(),
-        'categoryId': cartProduct.categoryId,
+        'categoryId': categoryId,
         'price': currentPrice,
         'quantity': cartProduct.quantity,
       });
