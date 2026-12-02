@@ -34,7 +34,14 @@ service cloud.firestore {
     match /users/{uid} {
       allow create: if signedIn()
         && request.auth.uid == uid
-        && request.resource.data.get('role', 'customer') == 'customer';
+        && request.resource.data.get('uid', uid) == uid
+        && request.resource.data.get('email', '') == request.auth.token.email
+        && request.resource.data.get('role', 'customer') == 'customer'
+        && request.resource.data.get('verifiedaccount', false) == false
+        && request.resource.data.keys().hasOnly([
+          'uid', 'firstname', 'lastname', 'age', 'email', 'role',
+          'verifiedaccount', 'createdAt'
+        ]);
 
       allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
 
