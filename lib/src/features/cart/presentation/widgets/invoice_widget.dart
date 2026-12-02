@@ -31,8 +31,61 @@ class InvoiceWidget extends StatelessWidget {
 
     final firestore = FirebaseFirestore.instance;
     final orderRef = firestore.collection('orders').doc();
-    final cartRef = firestore.collection('users').doc(user.uid).collection('products');
+    final cartRef =
+        firestore.collection('users').doc(user.uid).collection('products');
     final batch = firestore.batch();
+
+    // Re-read catalog prices and details so normal checkout doesn't rely on
+    // potentially stale values cached in the user's cart document.
+    final orderItems = <Map<String, dynamic>>[];
+    var verifiedTotal = 0.0;
+
+    for (final cartProduct in products) {
+      if (cartProduct.quantity <= 0) continue;
+      final catalogRef = firestore
+          .collection('categories')
+          .doc(cartProduct.categoryId)
+          .collection('products')
+          .doc(cartProduct.id);
+      final catalogSnapshot = await catalogRef.get();
+      if (!catalogSnapshot.exists) {
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Product ${cartProduct.name} is no longer available.')),
+        );
+        return;
+      }
+
+      final catalog = catalogSnapshot.data()!;
+      final rawPrice = catalog['price'];
+      if (rawPrice is! num || rawPrice <= 0) {
+        if (!context.mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('A product has an invalid price.')),
+        );
+        return;
+      }
+
+      final currentPrice = rawPrice.toDouble();
+      verifiedTotal += currentPrice * cartProduct.quantity;
+      orderItems.add({
+        'id': cartProduct.id,
+        'name': (catalog['name'] ?? '').toString(),
+        'details': (catalog['details'] ?? '').toString(),
+        'image': (catalog['image'] ?? catalog['imageUrl'] ?? '').toString(),
+        'categoryId': cartProduct.categoryId,
+        'price': currentPrice,
+        'quantity': cartProduct.quantity,
+      });
+    }
+
+    if (orderItems.isEmpty || verifiedTotal <= 0) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Your cart has no valid items.')),
+      );
+      return;
+    }
 
     batch.set(orderRef, {
       'id': orderRef.id,
@@ -42,18 +95,8 @@ class InvoiceWidget extends StatelessWidget {
       'tableNumber': details.tableNumber,
       'createdAt': FieldValue.serverTimestamp(),
       'createdBy': user.uid,
-      'totalPrice': totalPrice,
-      'items': products
-          .map((product) => {
-                'id': product.id,
-                'name': product.name,
-                'details': product.details,
-                'image': product.image,
-                'categoryId': product.categoryId,
-                'price': product.price,
-                'quantity': product.quantity,
-              })
-          .toList(),
+      'totalPrice': verifiedTotal,
+      'items': orderItems,
     });
 
     for (final product in products) {
