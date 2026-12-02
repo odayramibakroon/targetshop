@@ -11,7 +11,7 @@ service cloud.firestore {
 
     function role() {
       return signedIn()
-        ? userDoc(request.auth.uid).data.get('role', 'customer').lower()
+        ? userDoc(request.auth.uid).data.get('role', 'customer')
         : '';
     }
 
