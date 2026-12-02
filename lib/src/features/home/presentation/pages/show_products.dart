@@ -142,8 +142,11 @@ class ShowProducts extends StatelessWidget {
             ),
           ),
           BlocProvider(
-            create: (context) =>
-                ProductsCubit(getProductsByCategory: getIt()),
+            create: (context) {
+              final cubit = ProductsCubit(getProductsByCategory: getIt());
+              cubit.fetchProducts(categoryId);
+              return cubit;
+            },
             child: ListProducts(categoryId: categoryId),
           ),
         ],
